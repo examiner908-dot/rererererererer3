@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Буклет</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.12.313/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.12.313/pdf_viewer.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.12.313/pdf_viewer.min.css"/>
+  <style>
+    body {
+      margin: 0;
+      background: #f5f5f5;
+      display: flex;
+      justify-content: center;
+    }
+    #pdf-container {
+      width: 100%;
+      max-width: 1200px;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    .page-container {
+      position: relative;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+      background: white;
+    }
+    canvas {
+      display: block;
+      width: 100% !important;
+      height: auto !important;
+    }
+    .textLayer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="pdf-container"></div>
+
+  <script>
+    const url = "booklet.pdf"; // твой файл
+
+    const pdfjsLib = window['pdfjs-dist/build/pdf'];
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.12.313/pdf.worker.min.js";
+
+    let pdfDoc = null;
+
+    async function renderPage(pageNum) {
+      const page = await pdfDoc.getPage(pageNum);
+
+      const pageContainer = document.createElement("div");
+      pageContainer.className = "page-container";
+
+      const canvas = document.createElement("canvas");
+      const textLayerDiv = document.createElement("div");
+      textLayerDiv.className = "textLayer";
+
+      pageContainer.appendChild(canvas);
+      pageContainer.appendChild(textLayerDiv);
+      document.getElementById("pdf-container").appendChild(pageContainer);
+
+      const context = canvas.getContext("2d");
+
+      // Масштабируем под ширину контейнера
+      const containerWidth = document.getElementById("pdf-container").clientWidth;
+      const viewport = page.getViewport({ scale: 1 });
+      const scale = containerWidth / viewport.width;
+      const scaledViewport = page.getViewport({ scale });
+
+      canvas.width = scaledViewport.width;
+      canvas.height = scaledViewport.height;
+
+      await page.render({ canvasContext: context, viewport: scaledViewport }).promise;
+
+      const textContent = await page.getTextContent();
+      textLayerDiv.style.height = scaledViewport.height + "px";
+      textLayerDiv.style.width = scaledViewport.width + "px";
+
+      const textLayer = new pdfjsLib.renderTextLayer({
+        textContent,
+        container: textLayerDiv,
+        viewport: scaledViewport,
+        textDivs: []
+      });
+      await textLayer.render();
+    }
+
+    async function renderDocument() {
+      pdfDoc = await pdfjsLib.getDocument(url).promise;
+      document.getElementById("pdf-container").innerHTML = "";
+
+      for (let i = 1; i <= pdfDoc.numPages; i++) {
+        await renderPage(i);
+      }
+    }
+
+    renderDocument();
+
+    // Перерисовка при изменении размера окна
+    window.addEventListener("resize", () => {
+      if (pdfDoc) renderDocument();
+    });
+  </script>
+</body>
+</html>
